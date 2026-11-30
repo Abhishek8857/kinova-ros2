@@ -167,9 +167,9 @@ class IsaacTrajectoryBridge(Node):
         Execute arm trajectory.
         1. Unwrap joint angles so no step crosses the ±π boundary.
         2. Interpolate between waypoints at 200 Hz instead of sleeping
-           between them — Isaac's articulation controller treats every
-           published position as an independent "go here now" target,
-           so we must feed it a continuous stream of small steps.
+        between them — Isaac's articulation controller treats every
+        published position as an independent "go here now" target,
+        so we must feed it a continuous stream of small steps.
         """
         self.get_logger().info('Executing trajectory...')
 
@@ -203,7 +203,14 @@ class IsaacTrajectoryBridge(Node):
             traj_start = list(points[0].positions)
             shifts = []
             for j in range(len(traj_start)):
-                diff = isaac_pos[j] - traj_start[j]
+                # Wrap Isaac's raw position into [-pi, pi] before using it as the
+                # alignment reference. Isaac can report multi-revolution positions
+                # for joints that have turned more than once since sim start; using
+                # that raw value directly drags the whole shifted trajectory outside
+                # PhysX's [-2pi, 2pi] setDriveTarget() limit, which is what was
+                # spamming the log.
+                isaac_pos_wrapped = ((isaac_pos[j] + math.pi) % (2.0 * math.pi)) - math.pi
+                diff = isaac_pos_wrapped - traj_start[j]
                 n = round(diff / (2.0 * math.pi))   # nearest whole revolution
                 shifts.append(n * 2.0 * math.pi)
             # Apply shift to every waypoint
@@ -211,9 +218,11 @@ class IsaacTrajectoryBridge(Node):
                 for j in range(len(shifts)):
                     p.positions[j] += shifts[j]
             self.get_logger().info(
-                f'Aligned trajectory to Isaac state. '
-                f'Isaac[0]={isaac_pos[0]:.4f} traj_start[0] was {traj_start[0]:.4f} '
-                f'now {points[0].positions[0]:.4f} (shift={shifts[0]:.4f})'
+                f'Aligned trajectory to Isaac state (wrapped). '
+                f'Isaac[0] raw={isaac_pos[0]:.4f} '
+                f'wrapped={((isaac_pos[0] + math.pi) % (2.0 * math.pi)) - math.pi:.4f} '
+                f'traj_start[0] was {traj_start[0]:.4f} now {points[0].positions[0]:.4f} '
+                f'(shift={shifts[0]:.4f})'
             )
         else:
             self.get_logger().warn(
