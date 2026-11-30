@@ -1,2 +1,6 @@
+# Ignore VS Code settings
 .vscode/
-**/**.vscode/
+/*log
+# Ignore trajectories recorded
+trajectories/*
+**/**.code-workspace

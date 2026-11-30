@@ -1,24 +1,30 @@
 #!/bin/bash
 
-# Run rviz
-xhost +local:root
+SCRIPT_DIR="$(dirname $(readlink -f $0))"
+REPO_DIR="$(realpath "${SCRIPT_DIR}/..")"	
+PARENT_DIR="$(realpath "${REPO_DIR}/..")"
+RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+IMAGE_NAME=$(cat "${REPO_DIR}/image_name.cfg")
 
-cd ../..
+
+xhost +
 docker run \
-    -it \
-    --rm \
-    --privileged \
-    --net=host \
-    --ipc=host \
-    --pid=host \
-    --env DISPLAY=$DISPLAY \
-    --volume ${HOME}/.Xauthority:/root/.Xauthority:rw \
-    --volume /tmp/.X11-unix:/tmp/.X11-unix:rw \
-    --volume /etc/localtime:/etc/localtime:ro \
-    --volume /etc/timezone:/etc/timezone:ro \
-    --name test \
-    ros2-kortex-womoveit \
-    bash
-
-
-
+		-it \
+		--rm \
+		--net=host \
+		--pid=host \
+		--ipc=host \
+		--privileged \
+        --gpus all \
+        --runtime=nvidia \
+		-v /dev:/dev \
+		-v $HOME/.ros/log:/.ros/log \
+		-v /tmp/.X11-unix:/tmp/.X11-unix \
+		--env RMW_IMPLEMENTATION=${RMW_IMPLEMENTATION} \
+		--env DISPLAY=$DISPLAY \
+        --name test \
+        -v "$REPO_DIR:/kinova-ros2:rw" \
+        -v $PARENT_DIR:/root/workspaces/:rw \
+        -w /overlay_ws \
+    	$IMAGE_NAME \
+		/kinova-ros2/entrypoint_scripts/entrypoint_docker_run.sh
