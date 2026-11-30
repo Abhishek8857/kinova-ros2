@@ -1,0 +1,19 @@
+services:
+  kinova-ros2:
+    image: kinova-ros2
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kinova-ros2
+    stdin_open: true
+    tty: true
+    environment:
+      DISPLAY: ${DISPLAY}
+      QT_X11_NO_MITSHM: "1"
+    runtime: nvidia
+    network_mode: host
+    pid: host
+    ipc: host
+    privileged: true
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw

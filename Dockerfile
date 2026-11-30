@@ -25,11 +25,15 @@ RUN apt-get update && apt-get install -y \
     ros-dev-tools \
     nlohmann-json3-dev \
     # Dependancies for ros2_kortex
-    ros-${ROS_DISTRO}-kortex-bringup \
     ros-${ROS_DISTRO}-rmw-cyclonedds-cpp \
-    ros-${ROS_DISTRO}-kinova-gen3-7dof-robotiq-2f-85-moveit-config \
     ros-${ROS_DISTRO}-topic-based-ros2-control \
     ros-${ROS_DISTRO}-tf-transformations \
+    ros-${ROS_DISTRO}-kortex-api \
+    ros-${ROS_DISTRO}-kortex-bringup \
+    ros-${ROS_DISTRO}-kortex-description \
+    ros-${ROS_DISTRO}-kortex-driver \
+    ros-${ROS_DISTRO}-kinova-gen3-7dof-robotiq-2f-85-moveit-config \
+    ros-${ROS_DISTRO}-robotiq-description \
     # Dependancies for ros2_kortex_vision
     gstreamer1.0-tools\
     gstreamer1.0-libav \
@@ -41,7 +45,7 @@ RUN apt-get update && apt-get install -y \
     ros-${ROS_DISTRO}-depth-image-proc \
     # clear all the cache and index files
     && apt-get clean && rm -rf /var/lib/apt/lists/*
-          
+
 # Fix missing update
 RUN apt-get update --fix-missing -y
 
@@ -49,41 +53,20 @@ RUN apt-get update --fix-missing -y
 COPY colcon_ws/ /colcon_ws/
 WORKDIR /colcon_ws/
 
-# Import additional required Repositories
-RUN vcs import src --skip-existing --input src/required_repos.repos
+# Import sources first so rosdep can resolve dependencies from every package.
+RUN vcs import src --skip-existing --input src/required.repos
 
-# Update package lists and import MoveIt repositories based on the specified ROS distribution
-RUN apt-get update && \
-    for repo in src/moveit2/moveit2.repos $(f="moveit2/moveit2_${ROS_DISTRO}.repos"; test -r $f && echo $f); do \
-        vcs import < "$repo"; \
-    done 
+# Install dependencies after importing all source repositories.
+RUN rosdep install --from-paths src --ignore-src --rosdistro ${ROS_DISTRO} -r -y
 
-# Install package dependancies
-RUN rosdep install --from-paths src --ignore-src --rosdistro ${ROS_DISTRO}  -r -y
-
-# Args for build
-ARG LOW_MEMORY=false
-ARG MAKEFLAGS="-j4 -l3"
-ARG PARALLEL_WORKERS=3
-
-# Build the workspace with resource management
-RUN source /opt/ros/${ROS_DISTRO}/setup.bash && \
-    if [ "${LOW_MEMORY}" = true ]; then \
-        echo "Low RAM build "; \
-        export MAKEFLAGS=${MAKEFLAGS} && \
-        colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release --symlink-install --parallel-workers ${PARALLEL_WORKERS}; \
-    else \
-        echo "Normal build"; \
-        colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release --symlink-install; \
-    fi
-
+RUN source /opt/ros/${ROS_DISTRO}/setup.bash && colcon build --symlink-install
 
 # Copy contents in overlay ws
 COPY overlay_ws/ /overlay_ws/
 WORKDIR /overlay_ws/
 
+RUN rosdep install --from-paths src --ignore-src --rosdistro ${ROS_DISTRO} -r -y
+
 RUN source /colcon_ws/install/setup.bash && \
     colcon build --event-handlers desktop_notification- status- --cmake-args -DCMAKE_BUILD_TYPE=Release --symlink-install
 
-# Set the entrypoint script (modify the entrypoint script as needed)
-# ENTRYPOINT ["/entrypoint_scripts/entrypoint_base_node.sh"]

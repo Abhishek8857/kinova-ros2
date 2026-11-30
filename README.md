@@ -4,7 +4,7 @@ This repository provides a Dockerized environment for working with the ROS 2 Kor
 
 ## Prerequisites
 
-- **Docker**: Ensure Docker is installed on your system. You can download it from [here](https://www.docker.com/get-started).
+- **Docker and Docker Compose v2**: Ensure Docker and the `docker compose` plugin are installed on your system. You can download Docker from [here](https://www.docker.com/get-started).
 
 ## Setup Instructions
 
@@ -27,12 +27,21 @@ git submodule update --init --recursive
 
 ### 2. Build the Docker Image
 
-Build the Docker image using the provided Dockerfile. This command must be run from the root of the repository where the Dockerfile is located:
+Build the Docker image from the repository root. The wrapper reads the image tag from `image_name.cfg` and runs Docker Compose:
 
 ```sh
 bash docker_build.sh
 ```
-This will create a Docker image named ros2-kortex:latest, which includes the ROS 2 environment and the ros2_kortex package.
+You can also run Compose directly; it defaults to `kinova-devel:latest`:
+
+```sh
+docker compose build
+```
+For a low-memory build, pass the existing wrapper option:
+
+```sh
+bash docker_build.sh -low
+```
 
 **The build process may take some time. On systems with an RTX 3050, the process may freeze when building Gazebo dependencies. Grabbing a coffee is recommended if the process stalls.**
 
